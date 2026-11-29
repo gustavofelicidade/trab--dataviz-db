@@ -1,0 +1,59 @@
+# OS / System
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+*.dylib
+build/
+dist/
+.eggs/
+*.egg-info/
+.cache/
+.pytest_cache/
+.tox/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+.jupyter/
+
+# FastAPI / Uvicorn temp files
+uvicorn.err
+uvicorn.out
+uvicorn.pid
+
+# Environments & secrets
+.env
+.env.*
+.env.deploy
+!.env.example
+!*.example
+backend/.env
+frontend/.env.local
+.python-version
+*.pem
+*.key
+*.crt
+*.p12
+*.der
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*~
