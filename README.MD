@@ -1,16 +1,42 @@
 # Leitos em perspectiva
 
-Protótipo de painel para explorar dados de leitos hospitalares no Brasil, desenvolvido para a Parte 4 do trabalho final de Banco de Dados I. A proposta é apresentar, de forma acessível, os resultados das consultas elaboradas pelo grupo na Parte 3.
+Painel acadêmico para explorar a capacidade de leitos hospitalares no Brasil, com base no conjunto de dados CNES/DataSUS de 2026 e nas seis consultas elaboradas pelo grupo. A interface usa React e Vite; a API usa FastAPI e PyMySQL para consultar o banco MySQL.
 
-## Estado do projeto
+## Requisitos
 
-A interface visual em React está disponível para navegação. **Ela ainda não está conectada ao banco de dados**: os indicadores aparecem com `—`, e os cartões de consulta levam às respectivas categorias, sem executar SQL. O arquivo `backend/main.py` ainda está vazio.
+- Python 3.10 ou superior e Node.js com npm.
+- Servidor MySQL em execução com o banco `leitos_db` criado e carregado. O modelo e a carga originais estão em `backend/database/modelo_fisico.sql`; consulte os comentários do arquivo antes de executá-lo. A carga usa `LOAD DATA LOCAL INFILE` e pode depender da configuração do cliente e do servidor MySQL.
+- Um usuário MySQL com permissão de leitura nas tabelas do banco.
 
-O projeto prevê um backend com FastAPI e SQLite, mas essa integração ainda precisa ser implementada. O modelo físico e as consultas presentes no repositório foram escritos para MySQL; uma eventual migração para SQLite exige adaptar e validar a carga, o esquema e as consultas.
+A API não cria nem modifica o banco. Confira a quantidade de registros e as competências após a carga: uma base incompleta produz resultados diferentes dos apresentados no trabalho.
 
-## Executar a interface
+## Configurar e executar
 
-É necessário ter Node.js e npm instalados. Na raiz do projeto, execute:
+Na raiz do projeto, crie o ambiente Python e instale as dependências:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+```
+
+No Windows, a ativação pode ser feita com `.venv\\Scripts\\activate`.
+
+Copie `backend/.env.example` para `backend/.env` e ajuste as credenciais MySQL para sua instalação:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Por padrão a API tenta conectar a `127.0.0.1:3306`, banco `leitos_db`, usuário `root` e senha vazia. Ajuste esses valores no arquivo `.env`; ele não deve ser versionado. Se necessário, configure `MYSQL_UNIX_SOCKET` em vez de usar TCP.
+
+Em um terminal, ainda na raiz, inicie a API:
+
+```bash
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Em outro terminal, inicie a interface:
 
 ```bash
 cd frontend
@@ -18,57 +44,43 @@ npm install
 npm run dev
 ```
 
-Abra no navegador o endereço local exibido pelo Vite no terminal. Para encerrar o servidor, pressione `Ctrl+C`.
+Abra o endereço informado pelo Vite. Clique em **Executar consulta** em um dos cartões para ver os resultados paginados. Os indicadores representam a última competência disponível no banco; as consultas continuam usando os períodos definidos no SQL. Para encerrar os servidores, pressione `Ctrl+C` em cada terminal.
 
-Para verificar a compilação de produção:
+O Vite encaminha `/api` para `http://127.0.0.1:8000` em desenvolvimento e na pré-visualização local. Se necessário, `VITE_API_URL` permite definir outra origem para a API. Essa origem precisa permitir o acesso do endereço do frontend via CORS.
 
-```bash
-cd frontend
-npm run build
-```
+## Consultas e API
 
-Os arquivos compilados são gerados em `frontend/dist/`. Para pré-visualizar essa compilação, execute `npm run preview` dentro de `frontend`.
+| Consulta | Conteúdo | Página |
+| --- | --- | --- |
+| C1 | Leitos por município em agosto de 2026 | Território |
+| C2 | Leitos por região e natureza jurídica em agosto de 2026 | Território |
+| C3 | Municípios sem registro de leitos de UTI em agosto de 2026 | Estabelecimentos |
+| C4 | Evolução mensal de leitos e UTIs | Evolução mensal |
+| C5 | Estabelecimentos com UTI adulta acima da média em agosto de 2026 | Estabelecimentos |
+| C6 | Estabelecimentos com UTI neonatal em janeiro e sem registro positivo em agosto de 2026 | Estabelecimentos |
 
-## Navegação e consultas
+C3 utiliza a formulação do relatório (`HAVING COUNT(r.CNES) = 0`), em vez da versão anterior do arquivo que contava estabelecimentos individualmente. Por usar junção externa, essa consulta também pode incluir municípios sem estabelecimento cadastrado. C6 inclui estabelecimentos sem registro em agosto, além daqueles cujo registro indica zero; por isso, o resultado não comprova sozinho a perda de leitos. Bases incompletas afetam especialmente essas consultas de ausência.
 
-A interface organiza as seis consultas existentes da seguinte forma:
-
-| Página | Consultas previstas |
-| --- | --- |
-| Visão geral | Apresentação dos indicadores e acesso às categorias |
-| Território | C1: leitos por município; C2: estabelecimentos e leitos por região e natureza jurídica |
-| Estabelecimentos | C3: estabelecimentos sem UTI por município; C5: UTI adulta acima da média; C6: comparação de UTI neonatal entre janeiro e agosto |
-| Evolução mensal | C4: evolução mensal dos totais de leitos e UTIs |
-| Configurações | Informações sobre o projeto e a fonte de dados |
-
-As consultas C1, C2, C3 e C5 usam agosto de 2026 no SQL atual; C6 compara janeiro e agosto de 2026. A interpretação dos resultados deve seguir as condições de cada consulta em `backend/database/Consultas.sql`. O botão **Sair** está desativado, pois não há autenticação implementada.
+A API carrega o SQL de `backend/database/Consultas.sql` na inicialização. Reinicie a API após alterar o arquivo. Ela disponibiliza `GET /api/consultas/C1` até `/api/consultas/C6`, `GET /api/resumo`, `GET /api/health` e documentação interativa em `http://127.0.0.1:8000/docs`.
 
 ## Estrutura
 
 ```text
-.
-├── backend/
-│   ├── main.py                    # Ponto de entrada reservado para o backend
-│   └── database/
-│       ├── Consultas.sql          # Seis consultas da Parte 3
-│       ├── Leitos_2026.csv        # Dados de origem
-│       └── modelo_fisico.sql      # Modelo físico e carga para MySQL
-├── docs/
-│   ├── Trabalho_Final_BDI_2026-2_Parte3.pdf
-│   └── Trabalho_Final_BDI_2026-2_Parte4.pdf
-└── frontend/
-    ├── src/
-    │   ├── main.jsx               # Interface e navegação
-    │   └── style.css              # Estilos e responsividade
-    ├── index.html
-    └── package.json
+backend/
+  main.py                    API e conexão de leitura com MySQL
+  requirements.txt           Dependências Python
+  .env.example               Exemplo de configuração local
+  database/
+    Consultas.sql            Consultas utilizadas pela API
+    modelo_fisico.sql        Modelo e carga MySQL
+    Leitos_2026.csv          Dados de origem
+docs/                        Enunciados das Partes 3 e 4
+frontend/
+  src/main.jsx               Interface e integração com a API
+  src/style.css              Estilos e responsividade
+  vite.config.js             Encaminhamento local para a API
 ```
 
-## Próximos passos
+Para verificar a compilação do frontend, execute `npm run build` dentro de `frontend`; `npm run preview` permite pré-visualizar o resultado. A autenticação não está implementada e o botão **Sair** permanece desativado.
 
-- Preparar o banco e conferir a carga dos dados.
-- Implementar o backend e expor os resultados das seis consultas.
-- Conectar a interface às rotas e apresentar os resultados em tabelas ou gráficos.
-- Validar os resultados com as consultas da Parte 3 e documentar eventuais alterações no modelo ou no SQL.
-
-Consulte os enunciados em `docs/` para os requisitos de entrega e as diretrizes de uso de IA. A Parte 4 permite apoio de IA na parte gráfica, mas não no desenvolvimento geral da aplicação, especialmente nos módulos de conexão com o banco.
+Consulte os enunciados em `docs/` para os requisitos de entrega e as diretrizes de uso de IA.

@@ -34,11 +34,11 @@ JOIN natureza_juridica AS nj
     ON nj.Cod_Natureza_Juridica = e.Cod_Natureza_Juridica
 WHERE r.Ano = 2026
   AND r.Mes = 8
-GROUP BY m.Regiao, nj.Cod_Natureza_Juridica, nj.Descricao
+GROUP BY m.Regiao, nj.Descricao
 HAVING SUM(r.Leitos_Exist) > 0
 ORDER BY m.Regiao, leitos_existentes DESC;
 
--- C3: estabelecimentos sem UTI por municipio (juncao externa)
+-- C3: municipios sem nenhum leito de UTI (juncao externa)
 SELECT
     m.UF,
     m.Nome_Municipio,
@@ -51,8 +51,8 @@ LEFT JOIN registra_leitos AS r
    AND r.Ano = 2026
    AND r.Mes = 8
    AND r.UTI_Total_Exist > 0
-WHERE r.CNES IS NULL
 GROUP BY m.Cod_IBGE, m.UF, m.Nome_Municipio
+HAVING COUNT(r.CNES) = 0
 ORDER BY m.UF, m.Nome_Municipio;
 
 -- C4: evolucao mensal dos totais de leitos e UTIs
