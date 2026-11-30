@@ -57,3 +57,7 @@ env/
 *.code-workspace
 *.swp
 *~
+
+# Dependências locais da configuração Railway IaC
+.railway/node_modules/
+frontend/node_modules/

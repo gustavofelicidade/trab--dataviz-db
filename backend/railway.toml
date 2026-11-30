@@ -1,0 +1,11 @@
+# Configure Root Directory como /backend no serviço Railway.
+[build]
+builder = "RAILPACK"
+
+[deploy]
+startCommand = "sh -c 'exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}'"
+# /docs não depende de o banco já ter sido carregado.
+healthcheckPath = "/docs"
+healthcheckTimeout = 100
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

@@ -12,9 +12,11 @@ from pymysql.cursors import DictCursor
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / '.env')
 app = FastAPI(title='Leitos em perspectiva', version='1.0.0')
+allowed_origins = ['http://localhost:5173', 'http://127.0.0.1:5173']
+allowed_origins.extend(origin.strip() for origin in os.getenv('ALLOWED_ORIGINS', '').split(',') if origin.strip())
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_origins=allowed_origins,
     allow_methods=['GET'],
     allow_headers=['*'],
 )
