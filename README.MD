@@ -59,7 +59,7 @@ O Vite encaminha `/api` para `http://127.0.0.1:8000` em desenvolvimento e na pr�
 | C5 | Estabelecimentos com UTI adulta acima da média em agosto de 2026 | Estabelecimentos |
 | C6 | Estabelecimentos com UTI neonatal em janeiro e sem registro positivo em agosto de 2026 | Estabelecimentos |
 
-C3 utiliza a formulação do relatório (`HAVING COUNT(r.CNES) = 0`), em vez da versão anterior do arquivo que contava estabelecimentos individualmente. Por usar junção externa, essa consulta também pode incluir municípios sem estabelecimento cadastrado. C6 inclui estabelecimentos sem registro em agosto, além daqueles cujo registro indica zero; por isso, o resultado não comprova sozinho a perda de leitos. Bases incompletas afetam especialmente essas consultas de ausência.
+C3 utiliza a formulação do relatório atualizado: considera apenas municípios com estabelecimentos que reportaram na competência, e mantém aqueles sem qualquer registro positivo de UTI. C6 inclui estabelecimentos sem registro em agosto, além daqueles cujo registro indica zero; por isso, o resultado não comprova sozinho a perda de leitos. Bases incompletas afetam especialmente essas consultas de ausência.
 
 A API carrega o SQL de `backend/database/Consultas.sql` na inicialização. Reinicie a API após alterar o arquivo. Ela disponibiliza `GET /api/consultas/C1` até `/api/consultas/C6`, `GET /api/resumo`, `GET /api/health` e documentação interativa em `http://127.0.0.1:8000/docs`.
 
@@ -84,3 +84,11 @@ frontend/
 Para verificar a compilação do frontend, execute `npm run build` dentro de `frontend`; `npm run preview` permite pré-visualizar o resultado. A autenticação não está implementada e o botão **Sair** permanece desativado.
 
 Consulte os enunciados em `docs/` para os requisitos de entrega e as diretrizes de uso de IA.
+
+## Base completa e consultas parametrizadas
+
+A aplicação contém as páginas Visão geral, Mapa por estado, Municípios, Região e natureza, Sem UTI, UTI adulta e UTI neonatal. As consultas aceitam competência e UF; a comparação neonatal recebe duas competências. A interface permite busca, ordenação, paginação, gráficos e exportação de resultados. O mapa por estado é um mosaico por UF, não um mapa geográfico.
+
+Para preparar uma base nova a partir do CSV, crie um schema MySQL vazio e configure `MYSQL_DATABASE`, `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER` e `MYSQL_PASSWORD`. Depois execute `python backend/scripts/carregar_csv.py`. O script exige um schema vazio e não apaga dados existentes. A carga completa validada contém 57.608 registros mensais.
+
+A C3 considera municípios com estabelecimentos que reportaram na competência e exclui municípios com qualquer UTI informada. A C6 inclui estabelecimentos que deixaram de informar a competência final.

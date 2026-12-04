@@ -1,88 +1,41 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Activity, ArrowUpRight, BarChart3, Building2, ChevronDown, CircleHelp, Database, HeartPulse, LayoutGrid, LogOut, MapPin, Settings2, ShieldPlus, Stethoscope } from 'lucide-react';
-import './style.css';
+import { Activity, BarChart3, Building2, Database, HeartPulse, LayoutGrid, LogOut, Map, MapPin, Settings2, ShieldPlus, Stethoscope } from 'lucide-react';
 import Results from './Results';
+import StateMap from './StateMap';
+import './style.css';
 
 const pages = [
-  { id: 'overview', label: 'Visão geral', icon: LayoutGrid },
-  { id: 'territory', label: 'Território', icon: MapPin },
-  { id: 'facilities', label: 'Estabelecimentos', icon: Building2 },
-  { id: 'evolution', label: 'Evolução mensal', icon: BarChart3 },
+ {id:'overview',label:'Visão geral',icon:LayoutGrid,q:4,description:'Acompanhe a evolução da capacidade hospitalar por competência.'},
+ {id:'map',label:'Mapa por estado',icon:Map,q:1,description:'Explore a distribuição de leitos e estabelecimentos entre as unidades federativas.'},
+ {id:'municipios',label:'Municípios',icon:MapPin,q:1,description:'Compare a oferta de leitos por município e unidade federativa.'},
+ {id:'natureza',label:'Região e natureza',icon:BarChart3,q:2,description:'Compare estabelecimentos, leitos e participação do SUS por região e natureza jurídica.'},
+ {id:'sem-uti',label:'Sem UTI',icon:Building2,q:3,description:'Municípios com estabelecimentos reportando, mas sem registro positivo de UTI na competência.'},
+ {id:'uti-adulta',label:'UTI adulta',icon:Stethoscope,q:5,description:'Estabelecimentos com UTI adulta acima da média entre os que possuem esses leitos.'},
+ {id:'uti-neonatal',label:'UTI neonatal',icon:HeartPulse,q:6,description:'Compare estabelecimentos com registro positivo de UTI neonatal entre duas competências.'},
 ];
-const pageContent = {
-  overview: { eyebrow: 'PANORAMA NACIONAL', title: 'Um olhar sobre os leitos', description: 'Explore a distribuição de leitos hospitalares e conheça a estrutura de atendimento no Brasil.', section: 'Visão geral dos dados', detail: 'Um ponto de partida para explorar a rede hospitalar.' },
-  territory: { eyebrow: 'DISTRIBUIÇÃO TERRITORIAL', title: 'Leitos pelo território', description: 'Observe como os leitos se distribuem entre municípios, regiões e naturezas jurídicas.', section: 'Distribuição por localidade', detail: 'Compare a oferta de leitos nas diferentes localidades.' },
-  facilities: { eyebrow: 'REDE HOSPITALAR', title: 'Conheça os estabelecimentos', description: 'Explore informações sobre estabelecimentos e a disponibilidade de leitos de UTI.', section: 'Estabelecimentos em foco', detail: 'Uma visão da estrutura de atendimento hospitalar.' },
-  evolution: { eyebrow: 'SÉRIE HISTÓRICA', title: 'Acompanhe a evolução', description: 'Observe a evolução mensal dos leitos hospitalares e de UTI ao longo de 2026.', section: 'Evolução ao longo do tempo', detail: 'Compare os registros de cada competência.' },
-  settings: { eyebrow: 'PREFERÊNCIAS', title: 'Configurações', description: 'Informações sobre a visualização e a fonte de dados do projeto.', section: 'Sobre este painel', detail: 'Trabalho final de Banco de Dados I · Parte 4.' },
-};
-const metrics = [
-  { label: 'Leitos existentes', sub: 'Capacidade hospitalar total', icon: ShieldPlus },
-  { label: 'Leitos SUS', sub: 'Disponíveis para o SUS', icon: HeartPulse },
-  { label: 'Leitos de UTI', sub: 'Capacidade de terapia intensiva', icon: Activity },
-  { label: 'Estabelecimentos', sub: 'Unidades na base de dados', icon: Building2 },
-];
-const queries = [
-  { id: 'C1', title: 'Leitos por município', text: 'Totais de leitos existentes e disponíveis ao SUS.', page: 'territory', icon: MapPin },
-  { id: 'C2', title: 'Região e natureza jurídica', text: 'Oferta de leitos e estabelecimentos por categoria.', page: 'territory', icon: BarChart3 },
-  { id: 'C3', title: 'Municípios sem registro de UTI', text: 'Municípios sem registro positivo de UTI em agosto de 2026.', page: 'facilities', icon: Building2 },
-  { id: 'C4', title: 'Evolução mensal', text: 'Leitos e UTIs ao longo das competências.', page: 'evolution', icon: Activity },
-  { id: 'C5', title: 'UTI adulta acima da média', text: 'Estabelecimentos com maior oferta de UTI adulta.', page: 'facilities', icon: Stethoscope },
-  { id: 'C6', title: 'Mudanças em UTI neonatal', text: 'Compara registros de janeiro e agosto de 2026; inclui ausência de registro em agosto.', page: 'facilities', icon: HeartPulse },
-];
-function App() {
-  const [page, setPage] = useState('overview');
-  const [summary, setSummary] = useState(null);
-  const [apiError, setApiError] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [result, setResult] = useState(null);
-  const [queryError, setQueryError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const requestId = useRef(0);
-  const resultSection = useRef(null);
-  const api = import.meta.env.VITE_API_URL || '';
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${api}/api/resumo`, { signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error('Não foi possível consultar o banco de dados. Verifique se a API e o MySQL estão em execução.');
-      return response.json();
-    }).then(setSummary).catch(error => { if (error.name !== 'AbortError') setApiError('Não foi possível consultar o banco de dados. Verifique se a API e o MySQL estão em execução.'); });
-    return () => controller.abort();
-  }, [api]);
-  useEffect(() => { if (selected) resultSection.current?.scrollIntoView({behavior:'smooth', block:'start'}); }, [selected]);
-  async function openQuery(query) {
-    const currentRequest = ++requestId.current;
-    setPage(query.page); setSelected(query); setResult(null); setQueryError(''); setLoading(true);
-    try {
-      const response = await fetch(`${api}/api/consultas/${query.id}`);
-      if (!response.ok) throw new Error('Não foi possível executar a consulta. Confira a conexão com o banco.');
-      const data = await response.json();
-      if (requestId.current === currentRequest) setResult(data);
-    } catch (error) { if (requestId.current === currentRequest) setQueryError(error.message === 'Failed to fetch' ? 'Não foi possível acessar a API. Confira se ela está em execução.' : error.message); }
-    finally { if (requestId.current === currentRequest) setLoading(false); }
-  }
-  function navigate(id) { requestId.current++; setPage(id); setSelected(null); setResult(null); }
-  const latest = summary?.mais_recente;
-  const metricValues = [latest?.leitos_existentes, latest?.leitos_sus, latest?.uti_existentes, latest?.estabelecimentos_reportando];
-  const format = value => value === null || value === undefined ? '—' : typeof value === 'number' ? value.toLocaleString('pt-BR') : value;
-  const content = pageContent[page];
-  const visibleQueries = page === 'overview' ? queries : queries.filter(q => q.page === page);
-  return <div className="app">
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-icon"><Activity size={22}/></div><div><strong>Leitos<span>.</span></strong><small>EM PERSPECTIVA</small></div></div>
-      <div className="nav-label">EXPLORAR</div>
-      <nav aria-label="Navegação principal">{pages.map(({id,label,icon:Icon}) => <button key={id} className={'nav-item '+(page===id?'active':'')} onClick={()=>navigate(id)}><Icon size={19}/><span>{label}</span>{page===id && <i/>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="nav-label">GERENCIAR</div><button className={'nav-item '+(page==='settings'?'active':'')} onClick={()=>navigate('settings')}><Settings2 size={19}/><span>Configurações</span></button><button className="nav-item disabled" disabled title="Autenticação não configurada"><LogOut size={19}/><span>Sair</span></button><div className="sidebar-note"><div className="note-icon"><Database size={17}/></div><div><strong>Banco de Dados I</strong><span>Trabalho final · Parte 4</span></div></div></div>
-    </aside>
-    <main className="main"><header className="topbar"><div className="breadcrumb">Painel <span>/</span> <strong>{page === 'settings' ? 'Configurações' : pages.find(p=>p.id===page)?.label}</strong></div><div className="top-right"><span className="data-tag"><span/> DADOS DE 2026</span><div className="avatar">BD</div></div></header>
-      <div className="content"><div className="hero"><div><div className="eyebrow"><span/> {content.eyebrow}</div><h1>{content.title}<em>.</em></h1><p>{content.description}</p></div><div className="hero-badge"><span className="badge-icon"><HeartPulse size={21}/></span><div><small>UM PROJETO SOBRE</small><strong>Saúde em dados</strong></div></div></div>
-      <div className="section-heading"><div><div className="overline">VISÃO DO PAINEL</div><h2>{content.section}</h2><p>{content.detail}</p></div><div className="period"><span>Competência</span><strong>{latest ? `${String(latest.Mes ?? latest.mes).padStart(2, '0')}/${latest.Ano ?? latest.ano}` : '—'}</strong></div></div>
-      {page !== 'settings' && <><div className="metrics">{metrics.map(({label,sub,icon:Icon}, index)=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={19}/></div><strong>{format(metricValues[index])}</strong><p>{sub} · última competência</p></article>)}</div><div className="notice"><CircleHelp size={17}/><span>{apiError || (latest ? 'Indicadores referentes à última competência disponível no banco; as consultas seguem os períodos definidos no trabalho.' : 'Carregando dados do banco...')}</span></div></>}
-      {page === 'overview' && <div className="feature"><div className="feature-copy"><div className="overline">POR QUE EXPLORAR?</div><h2>Os dados contam<br/>uma história maior<span>.</span></h2><p>Da distribuição territorial à evolução mensal, cada consulta oferece uma nova perspectiva sobre a rede hospitalar.</p><button onClick={()=>navigate('territory')}>Explorar território <ArrowUpRight size={16}/></button></div><div className="feature-art" aria-hidden="true"><div className="art-circle c1"/><div className="art-circle c2"/><div className="art-circle c3"/><Activity className="art-line" size={76} strokeWidth={1}/><div className="art-caption">DADOS QUE<br/>APROXIMAM.</div></div></div>}
-      {page === 'settings' ? <div className="settings-card"><Database size={22}/><div><h3>Fonte dos dados</h3><p>Dados do projeto acadêmico consultados no MySQL por meio da API. As consultas usam as competências definidas pelo grupo.</p></div></div> : <section className="explore"><div className="explore-heading"><div><div className="overline">CAMINHOS PARA EXPLORAR</div><h2>{page==='overview'?'Comece por uma pergunta':'Consultas desta página'}</h2></div><span>{visibleQueries.length} CONSULTAS</span></div><div className="query-grid">{visibleQueries.map((query)=> { const {id,title,text,icon:Icon} = query; return <button className="query-card" key={id} onClick={()=>openQuery(query)}><div className="query-top"><div className="query-icon"><Icon size={19}/></div><span>{id}</span></div><h3>{title}</h3><p>{text}</p><div className="query-link">Executar consulta <ArrowUpRight size={15}/></div></button> })}</div></section>}
-      {selected && page !== 'settings' && <div ref={resultSection}><Results key={selected.id} selected={selected} result={result} loading={loading} error={queryError} onClose={()=>{requestId.current++;setSelected(null);}} /></div>}
-      <footer><span>LEITOS EM PERSPECTIVA</span><span>Um projeto acadêmico de Banco de Dados I</span></footer></div></main></div>
+const api = import.meta.env.VITE_API_URL || '';
+const fmt = value => value == null ? '—' : Number(value).toLocaleString('pt-BR');
+const compLabel = value => {const [year,month]=value.split('-');return `${String(month).padStart(2,'0')}/${year}`};
+function App(){
+ const [page,setPage]=useState('overview'); const [options,setOptions]=useState(null); const [error,setError]=useState('');
+ const [loading,setLoading]=useState(true); const [result,setResult]=useState(null); const [comp,setComp]=useState(''); const [initial,setInitial]=useState(''); const [final,setFinal]=useState(''); const [uf,setUf]=useState('');
+ const active=pages.find(x=>x.id===page); const [selectedMap,setSelectedMap]=useState('');
+ useEffect(()=>{const ctrl=new AbortController();fetch(`${api}/api/opcoes`,{signal:ctrl.signal}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(o=>{setOptions(o);const all=o.competencias || []; if(all.length){const value=x=>`${x.Ano}-${x.Mes}`;setComp(value(all.at(-1)));setInitial(value(all[0]));setFinal(value(all.at(-1)));}else{setLoading(false);setError('Não há competências disponíveis no banco de dados.');}}).catch(e=>{if(e.name!=='AbortError'){setLoading(false);setError('Não foi possível carregar as opções. Verifique a conexão com a API.')}});return()=>ctrl.abort()},[]);
+ useEffect(()=>{if(!comp||!initial||!final)return;const ctrl=new AbortController();const params=new URLSearchParams();const append=(v,a,m)=>{const [year,month]=v.split('-');params.set(a,year);params.set(m,month)};append(comp,'ano','mes');append(initial,'ano1','mes1');append(final,'ano2','mes2');if(page!=='map')params.set('uf',uf);setLoading(true);setResult(null);setError('');fetch(`${api}/api/consultas/${active.q}?${params}`,{signal:ctrl.signal}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(setResult).catch(e=>{if(e.name!=='AbortError')setError('Não foi possível executar a consulta. Verifique a conexão com a API.')}).finally(()=>{if(!ctrl.signal.aborted)setLoading(false)});return()=>ctrl.abort()},[page,comp,initial,final,uf]);
+ const rows=result?.rows || result?.resultados || []; const displayed=useMemo(()=>page==='map'&&selectedMap?rows.filter(x=>x.UF===selectedMap):rows,[page,selectedMap,rows]);
+ const normalized=useMemo(()=>displayed.map(r=>({...r,...(active.q===4?{uti_existentes:r.uti_existentes??r.leitos_uti,estabelecimentos_reportando:r.estabelecimentos_reportando??r.estabelecimentos}:{}),...(active.q===3?{estabelecimentos_sem_uti:r.estabelecimentos_sem_uti??r.estabelecimentos}:{})})),[displayed,active.q]);
+ const latest=active.id==='overview'?rows.at(-1):null;
+ const query={id:`C${active.q}`,title:active.label,text:result?.descricao || active.description};
+ const period = active.q===4?'Todas as competências':active.q===6?`${initial?compLabel(initial):'—'} a ${final?compLabel(final):'—'}`:comp?compLabel(comp):'—';
+ const navigate=id=>{setPage(id);setUf('');setSelectedMap('')};
+ const selectComp=(value,set,label)=><label className="filter-field"><span>{label}</span><select value={value} onChange={e=>set(e.target.value)}>{options?.competencias?.map(c=><option key={`${c.Ano}-${c.Mes}`} value={`${c.Ano}-${c.Mes}`}>{String(c.Mes).padStart(2,'0')}/{c.Ano}</option>)}</select></label>;
+ return <div className="app"><aside className="sidebar"><div className="brand"><div className="brand-icon"><Activity size={22}/></div><div><strong>Leitos<span>.</span></strong><small>EM PERSPECTIVA</small></div></div><div className="nav-label">EXPLORAR</div><nav aria-label="Navegação principal">{pages.map(({id,label,icon:Icon})=><button key={id} className={'nav-item '+(page===id?'active':'')} onClick={()=>navigate(id)}><Icon size={19}/><span>{label}</span>{page===id&&<i/>}</button>)}</nav><div className="sidebar-bottom"><div className="nav-label">PROJETO</div><div className="sidebar-note"><div className="note-icon"><Database size={17}/></div><div><strong>Banco de Dados I</strong><span>Trabalho final · Parte 4</span></div></div></div></aside>
+ <main className="main"><header className="topbar"><div className="breadcrumb">Painel <span>/</span> <strong>{active.label}</strong></div><div className="top-right"><span className="data-tag"><span/> CNES / DATASUS</span><div className="avatar">BD</div></div></header><div className="content"><div className="hero"><div><div className="eyebrow"><span/> CAPACIDADE HOSPITALAR NO BRASIL</div><h1>{active.label}<em>.</em></h1><p>{active.description}</p></div><div className="hero-badge"><span className="badge-icon"><HeartPulse size={21}/></span><div><small>UM PROJETO SOBRE</small><strong>Saúde em dados</strong></div></div></div>
+ <div className="global-filters"><div><div className="overline">ESCOLHA O RECORTE</div><h2>Explore os dados</h2></div><div className="global-controls">{active.q!==4&&active.q!==6&&selectComp(comp,setComp,'Competência')}{active.q===6&&<>{selectComp(initial,setInitial,'Competência inicial')}{selectComp(final,setFinal,'Competência final')}</>}{page!=='map'&&<label className="filter-field"><span>Estado (UF)</span><select value={uf} onChange={e=>setUf(e.target.value)}><option value="">Brasil</option>{options?.ufs?.map(x=><option key={x} value={x}>{x}</option>)}</select></label>}</div></div>
+ {active.id==='overview'&&latest&&<div className="metrics summary-cards">{[['Leitos existentes',latest.leitos_existentes,ShieldPlus],['Leitos SUS',latest.leitos_sus,HeartPulse],['Leitos de UTI',latest.leitos_uti??latest.uti_existentes,Activity],['Estabelecimentos',latest.estabelecimentos??latest.estabelecimentos_reportando,Building2]].map(([label,value,Icon])=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={19}/></div><strong>{fmt(value)}</strong><p>Última competência · {String(latest.Mes).padStart(2,'0')}/{latest.Ano}</p></article>)}</div>}
+ {page==='map'&&result&&<StateMap rows={rows} selected={selectedMap} onSelect={setSelectedMap}/>}
+ <Results key={`${page}-${comp}-${initial}-${final}-${uf}-${selectedMap}`} selected={query} result={result?{total:normalized.length,resultados:normalized}:null} loading={loading} error={error} periodLabel={period} onClose={null} />
+ <footer><span>LEITOS EM PERSPECTIVA</span><span>Dados CNES / DataSUS · Projeto acadêmico</span></footer></div></main></div>
 }
-
 createRoot(document.getElementById('root')).render(<App/>);

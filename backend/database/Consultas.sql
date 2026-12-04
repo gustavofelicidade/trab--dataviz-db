@@ -44,15 +44,19 @@ SELECT
     m.Nome_Municipio,
     COUNT(DISTINCT e.CNES) AS estabelecimentos_sem_uti
 FROM municipio AS m
-LEFT JOIN estabelecimento AS e
+JOIN estabelecimento AS e
     ON e.Cod_IBGE = m.Cod_IBGE
-LEFT JOIN registra_leitos AS r
+JOIN registra_leitos AS r
     ON r.CNES = e.CNES
    AND r.Ano = 2026
    AND r.Mes = 8
-   AND r.UTI_Total_Exist > 0
+LEFT JOIN registra_leitos AS u
+    ON u.CNES = e.CNES
+   AND u.Ano = r.Ano
+   AND u.Mes = r.Mes
+   AND u.UTI_Total_Exist > 0
 GROUP BY m.Cod_IBGE, m.UF, m.Nome_Municipio
-HAVING COUNT(r.CNES) = 0
+HAVING COUNT(u.CNES) = 0
 ORDER BY m.UF, m.Nome_Municipio;
 
 -- C4: evolucao mensal dos totais de leitos e UTIs
